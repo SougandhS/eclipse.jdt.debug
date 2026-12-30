@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2026 IBM Corporation and others.
+ * Copyright (c) 2000, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -22,6 +22,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Vector;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -185,6 +186,42 @@ public class JDIThread extends JDIDebugElement implements IJavaThread {
 	 */
 	private boolean fIsDaemon;
 	private boolean fIsVirtualThread;
+	private boolean fIsCarrierThread;
+	/**
+	 * Carrier of a virtual thread, <code>null</code> if it is not mounted.
+	 */
+	private record CachedCarrier(int runState, JDIThread carrier) {
+	}
+
+	/**
+	 * Carrier of this virtual thread. It is cached while the thread is suspended and discarded when the thread suspends or resumes, to avoid reading
+	 * it from the VM each time it is needed. <code>null</code> if nothing is cached.
+	 */
+	private volatile CachedCarrier fCachedCarrier;
+	/**
+	 * Incremented on each running state change of this thread. A cached carrier is only valid for the state it was read in.
+	 */
+	private final AtomicInteger fRunState = new AtomicInteger();
+	/**
+	 * Incremented each time a virtual thread suspends or resumes, as that is when the mounting of a carrier can change. Only done while
+	 * {@link #fgTrackCarrierMounting} is set.
+	 */
+	private static final AtomicInteger MOUNT_EPOCH = new AtomicInteger();
+	/**
+	 * Whether carrier mounting is of interest, see {@link #setTrackCarrierMounting(boolean)}.
+	 */
+	private static volatile boolean fgTrackCarrierMounting;
+	/**
+	 * Result of a {@link #getMountedVirtualThread()} lookup, the virtual thread is <code>null</code> if none is mounted.
+	 */
+	private record MountedLookup(int epoch, JDIThread virtualThread) {
+	}
+
+	/**
+	 * Last lookup on a carrier thread, valid while its epoch equals the current {@link #MOUNT_EPOCH}. Epoch and result are kept together, so they
+	 * are always updated and read as a whole.
+	 */
+	private volatile MountedLookup fMountedLookup;
 
 	/**
 	 * Lock used to guard access to internal data that need to be updated in atomic manner
@@ -587,9 +624,12 @@ public class JDIThread extends JDIDebugElement implements IJavaThread {
 	protected void determineIfSVirtualThread() throws DebugException {
 		try {
 			ReferenceType referenceType = getUnderlyingThread().referenceType();
-			if (referenceType.name().equals("java.lang.VirtualThread")) { //$NON-NLS-1$
+			String typeName = referenceType.name();
+			if (typeName.equals("java.lang.VirtualThread")) { //$NON-NLS-1$
 				fIsVirtualThread = true;
 				fIsSystemThread = false;
+			} else if (typeName.equals("jdk.internal.misc.CarrierThread")) { //$NON-NLS-1$
+				fIsCarrierThread = true;
 			}
 		} catch (RuntimeException e) {
 			targetRequestFailed("Unable to determine thread daemon status", e); //$NON-NLS-1$
@@ -1652,6 +1692,89 @@ public class JDIThread extends JDIDebugElement implements IJavaThread {
 		return fIsVirtualThread;
 	}
 
+	/**
+	 * Returns whether this is a carrier thread of the virtual thread scheduler.
+	 *
+	 * @return <code>true</code> if this is a carrier thread
+	 */
+	public boolean isCarrierThread() {
+		return fIsCarrierThread;
+	}
+
+	/**
+	 * Returns the carrier thread this virtual thread is currently mounted on.
+	 *
+	 * @return the carrier thread, or <code>null</code> if this is not a virtual thread, it is not suspended or it is not mounted
+	 */
+	public JDIThread getCarrierThread() {
+		// a thread evaluating on behalf of the user is still displayed as suspended
+		if (!fIsVirtualThread || !(isSuspended() || (isPerformingEvaluation() && !isSuspendVoteInProgress()))) {
+			return null;
+		}
+		int runState = fRunState.get();
+		CachedCarrier cachedCarrier = fCachedCarrier;
+		if (cachedCarrier != null && cachedCarrier.runState() == runState) {
+			return cachedCarrier.carrier();
+		}
+		JDIThread carrierThread = null;
+		try {
+			Field field = fThread.referenceType().fieldByName("carrierThread"); //$NON-NLS-1$
+			if (field != null && fThread.getValue(field) instanceof ThreadReference carrier) {
+				carrierThread = ((JDIDebugTarget) getDebugTarget()).findThread(carrier);
+			}
+		} catch (RuntimeException e) {
+			// VM disconnected or object collected, no carrier to show
+		}
+		if (!fRunning) {
+			// the mounting cannot change while suspended, so remember it until the thread resumes (see setRunning)
+			fCachedCarrier = new CachedCarrier(runState, carrierThread);
+		}
+		return carrierThread;
+	}
+
+	/**
+	 * Sets whether the mounting of carrier threads is of interest, i.e. whether {@link #getMountedVirtualThread()} is used. Tracking costs a
+	 * counter update on every suspend and resume of a virtual thread, so it is only done while enabled.
+	 *
+	 * @param track
+	 *            <code>true</code> to track the mounting of carrier threads
+	 */
+	public static void setTrackCarrierMounting(boolean track) {
+		fgTrackCarrierMounting = track;
+		// results cached while not tracking can be outdated
+		MOUNT_EPOCH.incrementAndGet();
+	}
+
+	/**
+	 * Returns the suspended virtual thread currently mounted on this carrier thread. Only suspended virtual threads are considered, as only those
+	 * show their carrier as a child in the debug view.
+	 *
+	 * @return the virtual thread, or <code>null</code> if this is not a carrier thread or no suspended virtual thread is mounted on it
+	 */
+	public JDIThread getMountedVirtualThread() {
+		if (!fIsCarrierThread) {
+			return null;
+		}
+		int epoch = MOUNT_EPOCH.get();
+		MountedLookup lookup = fMountedLookup;
+		if (lookup != null && lookup.epoch() == epoch) {
+			JDIThread cached = lookup.virtualThread();
+			if (cached == null || cached.getCarrierThread() == this) {
+				return cached;
+			}
+		}
+		JDIThread mounted = null;
+		for (IThread thread : ((JDIDebugTarget) getDebugTarget()).getThreads()) {
+			if (thread instanceof JDIThread virtual && virtual.getCarrierThread() == this) {
+				mounted = virtual;
+				break;
+			}
+		}
+		// if a virtual thread suspended or resumed meanwhile the epoch moved on, so this result is not reused
+		fMountedLookup = new MountedLookup(epoch, mounted);
+		return mounted;
+	}
+
 	@Override
 	public String getThreadGroupName() throws DebugException {
 		if (fThreadGroupName == null) {
@@ -1770,10 +1893,15 @@ public class JDIThread extends JDIDebugElement implements IJavaThread {
 	 */
 	protected void setRunning(boolean running) {
 		fRunning = running;
+		// invalidates the cached carrier
+		fRunState.incrementAndGet();
 		if (running) {
 			synchronized (breakpointAcessLock) {
 				fCurrentBreakpoints.clear();
 			}
+		}
+		if (fIsVirtualThread && fgTrackCarrierMounting) {
+			MOUNT_EPOCH.incrementAndGet();
 		}
 	}
 

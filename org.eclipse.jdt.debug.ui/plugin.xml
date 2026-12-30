@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?eclipse version="3.0"?>
 <!--
-     Copyright (c) 2005, 2026 IBM Corporation and others.
+     Copyright (c) 2005, 2027 IBM Corporation and others.
 
      This program and the accompanying materials
      are made available under the terms of the Eclipse Public License 2.0
@@ -2390,6 +2390,15 @@
         style="toggle"
         menubarPath="org.eclipse.jdt.debug.ui.LaunchView.javaSubmenu/javaPart"
         id="org.eclipse.jdt.debug.ui.launchViewActions.CollapseStackFrames"/>
+  <action
+        helpContextId="show_carrier_threads_action_context"
+        label="%showCarrierThreads.label"
+        icon="$nl$/icons/full/obj16/thread_obj.svg"
+        tooltip="%showCarrierThreads.tooltip"
+        class="org.eclipse.jdt.internal.debug.ui.actions.ShowCarrierThreadsAction"
+        style="toggle"
+        menubarPath="org.eclipse.jdt.debug.ui.LaunchView.javaSubmenu/javaPart"
+        id="org.eclipse.jdt.debug.ui.launchViewActions.ShowCarrierThreads"/>
   <menu
         id="org.eclipse.jdt.debug.ui.LaunchView.javaSubmenu"
         label="%LaunchViewJavaSubmenu.label"

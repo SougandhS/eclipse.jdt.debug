@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2026 IBM Corporation and others.
+ * Copyright (c) 2000, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -80,6 +80,11 @@ public interface IJDIPreferencesConstants {
 	public static final String PREF_STEP_THRU_FILTERS = IJavaDebugUIConstants.PLUGIN_ID + ".step_thru_filters"; //$NON-NLS-1$
 
 	public static final String PREF_COLLAPSE_STACK_FRAMES = IJavaDebugUIConstants.PLUGIN_ID + ".collapse_stack_frames"; //$NON-NLS-1$
+
+	/**
+	 * Show the carrier thread as a child of the virtual thread mounted on it, and label it as a carrier thread.
+	 */
+	public static final String PREF_SHOW_CARRIER_THREADS = IJavaDebugUIConstants.PLUGIN_ID + ".show_carrier_threads"; //$NON-NLS-1$
 
 	/**
 	 * List of active step filters. A String containing a comma separated list of fully qualified type names/patterns.

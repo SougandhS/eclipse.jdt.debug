@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2004, 2026 IBM Corporation and others.
+ * Copyright (c) 2004, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -49,6 +49,7 @@ public class JDIDebugUIPreferenceInitializer extends AbstractPreferenceInitializ
 
 		// Grouping stack frames
 		store.setDefault(IJDIPreferencesConstants.PREF_COLLAPSE_STACK_FRAMES, true);
+		store.setDefault(IJDIPreferencesConstants.PREF_SHOW_CARRIER_THREADS, true);
 
 		store.setDefault(IJDIPreferencesConstants.PREF_ACTIVE_PLATFORM_FRAME_FILTER_LIST, "java.*,javax.*,jdk.*,sun.*,sunw.*,org.junit.*,org.eclipse.jdt.internal.*"); //$NON-NLS-1$
 		store.setDefault(IJDIPreferencesConstants.PREF_INACTIVE_PLATFORM_FRAME_FILTER_LIST, ""); //$NON-NLS-1$

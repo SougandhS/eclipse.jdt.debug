@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2006, 2015 IBM Corporation and others.
+ * Copyright (c) 2006, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -16,6 +16,8 @@ package org.eclipse.jdt.internal.debug.ui.monitors;
 import org.eclipse.debug.internal.ui.model.elements.ElementContentProvider;
 import org.eclipse.debug.ui.IDebugUIConstants;
 import org.eclipse.jdt.debug.ui.IJavaDebugUIConstants;
+import org.eclipse.jdt.internal.debug.core.model.JDIThread;
+import org.eclipse.jdt.internal.debug.ui.IJDIPreferencesConstants;
 import org.eclipse.jdt.internal.debug.ui.JDIDebugUIPlugin;
 import org.eclipse.jdt.internal.debug.ui.JDIDebugUIPreferenceInitializer;
 import org.eclipse.jface.preference.IPreferenceStore;
@@ -31,6 +33,7 @@ public abstract class JavaElementContentProvider extends ElementContentProvider 
 
 	private static boolean fgDisplayMonitors;
 	private static boolean fgDisplayThreadGroups;
+	private static boolean fgShowCarrierThreads;
 
 	static {
 		IPreferenceStore preferenceStore = JDIDebugUIPlugin.getDefault().getPreferenceStore();
@@ -41,12 +44,24 @@ public abstract class JavaElementContentProvider extends ElementContentProvider 
 					fgDisplayMonitors= JDIDebugUIPreferenceInitializer.getBoolean(event);
 				} else if (event.getProperty().equals(IJavaDebugUIConstants.PREF_SHOW_THREAD_GROUPS)) {
 					fgDisplayThreadGroups= JDIDebugUIPreferenceInitializer.getBoolean(event);
+				} else if (event.getProperty().equals(IJDIPreferencesConstants.PREF_SHOW_CARRIER_THREADS)) {
+					fgShowCarrierThreads = JDIDebugUIPreferenceInitializer.getBoolean(event);
+					JDIThread.setTrackCarrierMounting(fgShowCarrierThreads);
 				}
 			}
 
 		});
 		fgDisplayMonitors= preferenceStore.getBoolean(IJavaDebugUIConstants.PREF_SHOW_MONITOR_THREAD_INFO);
 		fgDisplayThreadGroups = preferenceStore.getBoolean(IJavaDebugUIConstants.PREF_SHOW_THREAD_GROUPS);
+		fgShowCarrierThreads = preferenceStore.getBoolean(IJDIPreferencesConstants.PREF_SHOW_CARRIER_THREADS);
+		JDIThread.setTrackCarrierMounting(fgShowCarrierThreads);
+	}
+
+	/**
+	 * @return whether carrier threads are shown as children of the virtual thread mounted on them and labelled as carrier threads
+	 */
+	public static boolean isShowCarrierThreads() {
+		return fgShowCarrierThreads;
 	}
 
 	public static boolean isDisplayThreadGroups() {

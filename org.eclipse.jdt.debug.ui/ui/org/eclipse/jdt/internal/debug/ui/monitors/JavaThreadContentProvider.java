@@ -1,5 +1,5 @@
 /*******************************************************************************
- *  Copyright (c) 2006, 2024 IBM Corporation and others.
+ *  Copyright (c) 2006, 2027 IBM Corporation and others.
  *
  *  This program and the accompanying materials
  *  are made available under the terms of the Eclipse Public License 2.0
@@ -58,6 +58,9 @@ public class JavaThreadContentProvider extends JavaElementContentProvider {
 			return 0;
 		}
 		int childCount = getFrameCount(thread);
+		if (getCarrierThread(thread) != null) {
+			childCount++;
+		}
 		if (isDisplayMonitors()) {
 			if (((IJavaDebugTarget) thread.getDebugTarget()).supportsMonitorInformation()) {
 				childCount+= thread.getOwnedMonitors().length;
@@ -109,7 +112,11 @@ public class JavaThreadContentProvider extends JavaElementContentProvider {
 				}
 			}
 			List<IDebugElement> frames = getStackFrames(thread);
+			JDIThread carrier = getCarrierThread(thread);
 			if (!isDisplayMonitors()) {
+				if (carrier != null) {
+					frames.add(0, carrier);
+				}
 				return frames.toArray();
 			}
 
@@ -126,10 +133,24 @@ public class JavaThreadContentProvider extends JavaElementContentProvider {
 			} else {
 				frames.add(0, new NoMonitorInformationElement(thread.getDebugTarget()));
 			}
+			// added last so that it stays the first child, above the monitors
+			if (carrier != null) {
+				frames.add(0, carrier);
+			}
 			return frames.toArray();
 		} catch (DebugException e) {
 			return EMPTY;
 		}
+	}
+
+	/**
+	 * Returns the carrier thread to be shown as a child of the given virtual thread, or <code>null</code>.
+	 */
+	private JDIThread getCarrierThread(IJavaThread thread) {
+		if (!isShowCarrierThreads()) {
+			return null;
+		}
+		return thread instanceof JDIThread jdiThread ? jdiThread.getCarrierThread() : null;
 	}
 
 	/**

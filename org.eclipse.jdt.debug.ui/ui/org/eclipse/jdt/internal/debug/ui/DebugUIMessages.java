@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2026 IBM Corporation and others.
+ * Copyright (c) 2000, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -266,6 +266,22 @@ public class DebugUIMessages extends NLS {
 	public static String thread_virtual_suspended_fieldmodification;
 	public static String thread_virtual_suspended_runtoline;
 	public static String thread_virtual_suspended_classprepare;
+
+	public static String thread_carrier_terminated;
+	public static String thread_carrier_evaluating;
+	public static String thread_carrier_running;
+	public static String thread_carrier_stepping;
+	public static String thread_carrier_suspended;
+	public static String thread_carrier_suspended_problem;
+	public static String thread_carrier_suspended_fieldaccess;
+	public static String thread_carrier_suspended_linebreakpoint;
+	public static String thread_carrier_suspended_methodentry;
+	public static String thread_carrier_suspended_exception;
+	public static String thread_carrier_suspended_exception_uncaught;
+	public static String thread_carrier_suspended_methodexit;
+	public static String thread_carrier_suspended_fieldmodification;
+	public static String thread_carrier_suspended_runtoline;
+	public static String thread_carrier_suspended_classprepare;
 
 	public static String SuspendTimeoutHandler_suspend;
 	public static String SuspendTimeoutHandler_timeout_occurred;

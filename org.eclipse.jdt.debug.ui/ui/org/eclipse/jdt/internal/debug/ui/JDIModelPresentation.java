@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2026 IBM Corporation and others.
+ * Copyright (c) 2000, 2027 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -89,6 +89,7 @@ import org.eclipse.jdt.internal.debug.core.model.JDIThread;
 import org.eclipse.jdt.internal.debug.ui.breakpoints.SuspendOnUncaughtExceptionListener;
 import org.eclipse.jdt.internal.debug.ui.display.JavaInspectExpression;
 import org.eclipse.jdt.internal.debug.ui.monitors.JavaContendedMonitor;
+import org.eclipse.jdt.internal.debug.ui.monitors.JavaElementContentProvider;
 import org.eclipse.jdt.internal.debug.ui.monitors.JavaOwnedMonitor;
 import org.eclipse.jdt.internal.debug.ui.monitors.JavaOwningThread;
 import org.eclipse.jdt.internal.debug.ui.monitors.JavaWaitingThread;
@@ -335,14 +336,19 @@ public class JDIModelPresentation extends LabelProvider implements IDebugModelPr
 		StringBuilder key = new StringBuilder("thread_"); //$NON-NLS-1$
 		String[] args = null;
 		IBreakpoint[] breakpoints= thread.getBreakpoints();
-		if (thread.isDaemon()) {
-			key.append("daemon_"); //$NON-NLS-1$
-		}
-		if (thread.isSystemThread()) {
-			key.append("system_"); //$NON-NLS-1$
-		} else if (thread instanceof JDIThread jdi) {
-			if (jdi.isVirtualThread()) {
-				key.append("virtual_"); //$NON-NLS-1$
+		if (JavaElementContentProvider.isShowCarrierThreads() && thread instanceof JDIThread jdi && jdi.getMountedVirtualThread() != null) {
+			// carrier with a virtual thread mounted on it, any other carrier is labelled like a normal system thread
+			key.append("carrier_"); //$NON-NLS-1$
+		} else {
+			if (thread.isDaemon()) {
+				key.append("daemon_"); //$NON-NLS-1$
+			}
+			if (thread.isSystemThread()) {
+				key.append("system_"); //$NON-NLS-1$
+			} else if (thread instanceof JDIThread jdi) {
+				if (jdi.isVirtualThread()) {
+					key.append("virtual_"); //$NON-NLS-1$
+				}
 			}
 		}
 		if (thread.isTerminated()) {
